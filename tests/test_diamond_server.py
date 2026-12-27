@@ -1,7 +1,9 @@
 import json
 import tempfile
 import threading
+import time
 import unittest
+from types import SimpleNamespace
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -25,6 +27,11 @@ class DiamondServerTests(unittest.TestCase):
             item.start()
         with diamond_server.DEMO_LOCK:
             diamond_server.DEMO_STATE.update(status="idle", step=0, events=[])
+        with diamond_server.IMPLEMENTATION_LOCK:
+            diamond_server.IMPLEMENTATION_STATE.update(
+                status="idle", taskId=None, mode=None, startedAt=None,
+                finishedAt=None, output="", error="",
+            )
         self.policy = diamond_server._policy()
         initialize_database(self.policy, self.database, self.audit)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), diamond_server.DiamondHandler)
@@ -70,12 +77,57 @@ class DiamondServerTests(unittest.TestCase):
         self.assertIn("Diamond", page)
         self.assertIn('id="implementationGoal"', page)
         self.assertIn('id="buildImplementationBtn"', page)
+        self.assertIn('id="askCodexBtn"', page)
+        self.assertIn('id="loadSampleDemoTask"', page)
+        self.assertIn('id="processSphere"', page)
+        self.assertIn('id="eventTimeline"', page)
         self.assertIn('id="chatImportFile"', page)
         self.assertIn("policyForm", script)
         self.assertIn("implementationBrief", script)
+        self.assertIn("/api/implementation/run", script)
         self.assertIn("diamond-implementation-brief.md", script)
         self.assertIn("audit-event", styles)
         self.assertIn("@media(max-width:620px)", styles)
+        self.assertIn("@media(max-width:980px)", styles)
+
+    def test_codex_runs_use_the_requested_sandbox(self):
+        for mode, expected_sandbox in (("answer", "read-only"), ("implement", "workspace-write")):
+            task_id = f"test-{mode}"
+            with diamond_server.IMPLEMENTATION_LOCK:
+                diamond_server.IMPLEMENTATION_STATE.update(
+                    status="running", taskId=task_id, mode=mode,
+                    startedAt=1, finishedAt=None, output="", error="",
+                )
+            fake_result = SimpleNamespace(returncode=0, stdout="Task finished", stderr="")
+            with patch.object(diamond_server, "CODEX_EXECUTABLE", "codex"), patch.object(
+                diamond_server.subprocess, "run", return_value=fake_result
+            ) as run:
+                diamond_server._run_codex_task(task_id, mode, "Do the task")
+            command = run.call_args.args[0]
+            sandbox_index = command.index("--sandbox")
+            self.assertEqual(command[sandbox_index + 1], expected_sandbox)
+            self.assertEqual(diamond_server._implementation_snapshot()["output"], "Task finished")
+
+    def test_implementation_route_returns_mocked_codex_result(self):
+        def finish_task(task_id, mode, prompt):
+            with diamond_server.IMPLEMENTATION_LOCK:
+                diamond_server.IMPLEMENTATION_STATE.update(
+                    status="complete", taskId=task_id, mode=mode,
+                    finishedAt=int(time.time() * 1000), output="Sample response", error="",
+                )
+
+        with patch.object(diamond_server, "CODEX_EXECUTABLE", "codex"), patch.object(
+            diamond_server, "_codex_login_status", return_value=(True, "")
+        ), patch.object(diamond_server, "_run_codex_task", side_effect=finish_task):
+            started = self.post_json("/api/implementation/run", {"mode": "answer", "request": "Draft an email"})
+            self.assertEqual(started["mode"], "answer")
+            deadline = time.monotonic() + 2
+            status = self.get_json("/api/implementation/status")
+            while status["status"] == "running" and time.monotonic() < deadline:
+                time.sleep(0.01)
+                status = self.get_json("/api/implementation/status")
+        self.assertEqual(status["status"], "complete")
+        self.assertEqual(status["output"], "Sample response")
 
     def test_process_scanner_returns_inventory_shape(self):
         snapshot = self.get_json("/api/processes")
