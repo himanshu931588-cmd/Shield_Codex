@@ -9,8 +9,13 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import shutil
 import sqlite3
+import subprocess
 import sys
+import threading
+import time
+import uuid
 from collections import deque
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +32,108 @@ PORT = 47831
 MAX_BODY = 16_384
 DEMO_LOCK = __import__("threading").Lock()
 DEMO_STATE = {"status": "idle", "step": 0, "events": []}
+CODEX_EXECUTABLE = shutil.which("codex")
+CODEX_TIMEOUT_SECONDS = 240
+IMPLEMENTATION_LOCK = threading.Lock()
+IMPLEMENTATION_STATE = {
+    "status": "idle", "taskId": None, "mode": None, "startedAt": None,
+    "finishedAt": None, "output": "", "error": "",
+}
+
+
+def _codex_login_status() -> tuple[bool, str]:
+    if not CODEX_EXECUTABLE:
+        return False, "Codex CLI is not installed or is not on PATH."
+    try:
+        result = subprocess.run(
+            [CODEX_EXECUTABLE, "login", "status"], capture_output=True,
+            text=True, encoding="utf-8", errors="replace", timeout=8, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return False, f"Could not check Codex sign-in: {error}"
+    if result.returncode != 0:
+        return False, "Sign in to Codex in a terminal with `codex login`, then retry."
+    return True, ""
+
+
+def _codex_prompt(mode: str, request: str) -> str:
+    if mode == "answer":
+        return (
+            "Answer the user's request clearly and usefully. It may ask for an email draft, "
+            "explanation, plan, or other text. Do not edit files, run commands, or call external services.\n\n"
+            "User request:\n" + request
+        )
+    return (
+        "Implement the user's task in the current Diamond project folder only. Inspect the repository and its "
+        "instructions first, make a focused change, run relevant safe checks, and report files changed and results. "
+        "Do not write outside this project folder, expose secrets, or claim checks passed when they did not. "
+        "The workspace-write sandbox is enabled.\n\nUser task:\n" + request
+    )
+
+
+def _run_codex_task(task_id: str, mode: str, prompt: str) -> None:
+    sandbox = "read-only" if mode == "answer" else "workspace-write"
+    command = [
+        CODEX_EXECUTABLE, "exec", "--ephemeral", "--sandbox", sandbox,
+        "--no-subagents", "--color", "never", "--cd", str(ROOT),
+        "--skip-git-repo-check", prompt,
+    ]
+    try:
+        result = subprocess.run(
+            command, cwd=ROOT, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=CODEX_TIMEOUT_SECONDS,
+            check=False,
+        )
+        output = (result.stdout or "").strip()
+        error = (result.stderr or "").strip()
+        status = "complete" if result.returncode == 0 else "error"
+        if result.returncode != 0 and not output:
+            output = error or f"Codex exited with code {result.returncode}."
+        elif result.returncode != 0:
+            error = error or f"Codex exited with code {result.returncode}."
+    except subprocess.TimeoutExpired:
+        status = "error"
+        output = ""
+        error = f"Codex stopped after {CODEX_TIMEOUT_SECONDS} seconds."
+    except OSError as exception:
+        status = "error"
+        output = ""
+        error = f"Could not start Codex: {exception}"
+
+    with IMPLEMENTATION_LOCK:
+        if IMPLEMENTATION_STATE["taskId"] != task_id:
+            return
+        IMPLEMENTATION_STATE.update(
+            status=status, finishedAt=int(time.time() * 1000),
+            output=output[:80_000], error=error[:8_000],
+        )
+
+
+def _implementation_snapshot() -> dict:
+    with IMPLEMENTATION_LOCK:
+        return {**IMPLEMENTATION_STATE, "available": bool(CODEX_EXECUTABLE)}
+
+
+def _start_codex_task(mode: str, request: str) -> tuple[dict | None, str | None]:
+    logged_in, login_error = _codex_login_status()
+    if not logged_in:
+        return None, login_error
+    with IMPLEMENTATION_LOCK:
+        if IMPLEMENTATION_STATE["status"] == "running":
+            return None, "A Codex task is already running. Wait for it to finish before starting another."
+        task_id = uuid.uuid4().hex
+        prompt = _codex_prompt(mode, request)
+        IMPLEMENTATION_STATE.update(
+            status="running", taskId=task_id, mode=mode,
+            startedAt=int(time.time() * 1000), finishedAt=None,
+            output="", error="",
+        )
+        worker = threading.Thread(
+            target=_run_codex_task, args=(task_id, mode, prompt), daemon=True,
+            name="diamond-codex-task",
+        )
+        worker.start()
+        return {**IMPLEMENTATION_STATE, "available": bool(CODEX_EXECUTABLE)}, None
 
 SIGNATURES = (
     ("Claude Code", "✳", "claude", {"claude.exe", "claude-code.exe"}, ("\\claude\\", "\\claude-code\\")),
@@ -257,6 +364,17 @@ class DiamondHandler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return host in {f"{HOST}:{port}", f"localhost:{port}"}
 
+    def _origin_allowed(self) -> bool:
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        parsed = urlsplit(origin)
+        try:
+            port = parsed.port
+        except ValueError:
+            return False
+        return parsed.scheme == "http" and parsed.hostname in {HOST, "localhost"} and port == self.server.server_port
+
     def _send(self, status: int, body: object, mime: str = "application/json; charset=utf-8") -> None:
         raw = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -277,7 +395,9 @@ class DiamondHandler(BaseHTTPRequestHandler):
             return self._json(403, {"error": "Local requests only"})
         route = urlsplit(self.path).path
         if route == "/api/health":
-            return self._json(200, {"status": "ok", "service": "diamond-local", "platform": sys.platform, "enforcement": "observe-only"})
+            return self._json(200, {"status": "ok", "service": "diamond-local", "platform": sys.platform, "enforcement": "observe-only", "codexAvailable": bool(CODEX_EXECUTABLE)})
+        if route == "/api/implementation/status":
+            return self._json(200, _implementation_snapshot())
         if route == "/api/demo/live/state":
             return self._json(200, _demo_snapshot())
         if route == "/api/processes":
@@ -320,7 +440,29 @@ class DiamondHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self._host_allowed():
             return self._json(403, {"error": "Local requests only"})
+        if not self._origin_allowed():
+            return self._json(403, {"error": "Cross-origin requests are not allowed"})
         route = urlsplit(self.path).path
+        if route == "/api/implementation/run":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > MAX_BODY:
+                    return self._json(413, {"error": f"Request body must be between 1 and {MAX_BODY} bytes"})
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict):
+                    return self._json(400, {"error": "Request body must be a JSON object"})
+                mode, request = data.get("mode"), data.get("request", "")
+                if mode not in {"answer", "implement"} or not isinstance(request, str) or not request.strip():
+                    return self._json(400, {"error": "Provide mode (answer or implement) and a non-empty request"})
+                if len(request) > 8_000:
+                    return self._json(413, {"error": "Request must be 8,000 characters or fewer"})
+                snapshot, error = _start_codex_task(mode, request.strip())
+                if error:
+                    status = 409 if "already running" in error else 503
+                    return self._json(status, {"error": error})
+                return self._json(202, snapshot)
+            except (ValueError, OSError, json.JSONDecodeError) as error:
+                return self._json(400, {"error": str(error)})
         if route == "/api/demo/live/start":
             return self._json(200, _demo_start())
         if route == "/api/demo/live/next":
