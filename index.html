@@ -55,6 +55,50 @@
       <p class="simulation-note live-demo-note">Only the first step writes a harmless demo file. Private-file reads are never attempted, and network steps never connect. This walkthrough demonstrates Diamond’s policy simulator, not OS-level blocking of other apps.</p>
     </section>
 
+    <section class="panel chat-transfer" aria-labelledby="chatTransferTitle">
+      <div class="panel-heading">
+        <div><h2 id="chatTransferTitle">Conversation archive</h2><p>Import an exported chat file and download a portable archive.</p></div>
+        <span class="count" id="chatCount">0</span>
+      </div>
+      <div class="chat-transfer-body">
+        <label class="file-picker">Choose conversations.json or a Diamond archive<input id="chatImportFile" type="file" accept=".json,application/json"></label>
+        <div class="chat-actions"><button class="demo-button primary-demo-button" id="importChatsBtn" type="button">Import file</button><button class="demo-button" id="exportChatsBtn" type="button" disabled>Export archive</button><button class="text-button" id="clearChatsBtn" type="button" disabled>Clear local archive</button></div>
+        <p class="privacy-note">Archive data stays in this browser’s local storage. This creates a portable JSON archive; it does not sign in to or import chats into another Codex account.</p>
+        <div id="chatArchiveStatus" class="demo-result" aria-live="polite">Choose a ChatGPT data export file or a Diamond archive to begin.</div>
+        <div id="chatConversationList" class="chat-conversation-list"></div>
+      </div>
+    </section>
+
+    <section class="panel implementation-agent" aria-labelledby="implementationTitle">
+      <div class="panel-heading">
+        <div><h2 id="implementationTitle">Implementation agent kit</h2><p>Turn a goal into a clear, testable task for your coding agent.</p></div>
+        <span class="count">LOCAL</span>
+      </div>
+      <div class="implementation-body">
+        <div class="implementation-form">
+          <label class="implementation-field goal-field" for="implementationGoal">What do you want to build or fix?<textarea id="implementationGoal" rows="3" maxlength="4000" placeholder="Example: Add CSV export to the reports page, with a button and tests for empty data."></textarea></label>
+          <label class="implementation-field" for="implementationKind">Task type<select id="implementationKind"><option value="feature">Build a feature</option><option value="bug">Fix a bug</option><option value="tests">Add or improve tests</option><option value="refactor">Refactor code</option></select></label>
+          <label class="implementation-field" for="implementationAgent">Coding agent<select id="implementationAgent"><option>Codex</option><option>Claude Code</option><option>Cursor</option><option>Gemini CLI</option><option>Any coding agent</option></select></label>
+          <label class="implementation-field" for="implementationStack">Language or stack<select id="implementationStack"><option value="inspect">Let the agent inspect the repository</option><option>Python</option><option>JavaScript / TypeScript</option><option>Rust</option><option>C# / .NET</option><option>Other</option></select></label>
+          <label class="implementation-field path-field" for="implementationPath">Project folder (optional)<input id="implementationPath" type="text" maxlength="500" placeholder="Example: C:\\Projects\\my-app"></label>
+          <label class="implementation-field constraints-field" for="implementationConstraints">Constraints (optional)<textarea id="implementationConstraints" rows="2" maxlength="2000" placeholder="Example: Keep the API backward compatible. Do not add dependencies."></textarea></label>
+        </div>
+        <div class="implementation-actions"><button class="demo-button primary-demo-button" id="buildImplementationBtn" type="button">Build agent brief</button><button class="demo-button" id="copyImplementationBtn" type="button" disabled>Copy brief</button><button class="text-button" id="downloadImplementationBtn" type="button" disabled>Save as Markdown</button></div>
+        <p class="implementation-note">Diamond prepares the brief in your browser. Open the project folder in your chosen coding agent, paste the brief, and review its changes. This tool does not connect to a model or execute code.</p>
+        <div class="implementation-result" id="implementationResult" aria-live="polite"><strong>Your brief will include</strong><ul><li>Repository inspection before editing</li><li>Ordered implementation steps and clear completion checks</li><li>Relevant test/build commands and a concise change summary</li></ul></div>
+        <textarea id="implementationOutput" class="implementation-output" aria-label="Generated implementation brief" readonly hidden></textarea>
+      </div>
+    </section>
+
+    <section class="developer-tools" aria-labelledby="toolsTitle">
+      <div class="demo-heading"><div><h2 id="toolsTitle">Developer tools</h2><p>Small utilities that run locally in your browser.</p></div></div>
+      <div class="tool-grid">
+        <article class="tool-card"><h3>JSON formatter</h3><label for="jsonInput">Paste JSON</label><textarea id="jsonInput" spellcheck="false" placeholder='{"hello":"world"}'></textarea><div class="tool-actions"><button class="demo-button" id="formatJsonBtn" type="button">Format and validate</button><button class="text-button" id="copyJsonBtn" type="button">Copy result</button></div><pre class="tool-output" id="jsonOutput" aria-live="polite"></pre></article>
+        <article class="tool-card"><h3>Base64 converter</h3><label for="base64Input">Text or Base64</label><textarea id="base64Input" spellcheck="false" placeholder="Enter text to encode or Base64 to decode"></textarea><div class="tool-actions"><select id="base64Mode" aria-label="Conversion direction"><option value="encode">Text → Base64</option><option value="decode">Base64 → text</option></select><button class="demo-button" id="convertBase64Btn" type="button">Convert</button></div><pre class="tool-output" id="base64Output" aria-live="polite"></pre></article>
+        <article class="tool-card"><h3>SHA-256 hasher</h3><label for="hashInput">Text to hash</label><textarea id="hashInput" spellcheck="false" placeholder="Paste text"></textarea><div class="tool-actions"><button class="demo-button" id="hashTextBtn" type="button">Hash text</button><label class="hash-file">or choose a file<input id="hashFileInput" type="file"></label></div><pre class="tool-output" id="hashOutput" aria-live="polite"></pre></article>
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="agentsTitle">
       <div class="panel-heading">
         <div><h2 id="agentsTitle">Detected agents</h2><p>Process names and install paths are used as indicators.</p></div>
