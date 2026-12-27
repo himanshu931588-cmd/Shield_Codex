@@ -68,8 +68,14 @@ class DiamondServerTests(unittest.TestCase):
         with urlopen(self.base_url + "/styles.css", timeout=5) as response:
             styles = response.read().decode()
         self.assertIn("Diamond", page)
+        self.assertIn('id="implementationGoal"', page)
+        self.assertIn('id="buildImplementationBtn"', page)
+        self.assertIn('id="chatImportFile"', page)
         self.assertIn("policyForm", script)
+        self.assertIn("implementationBrief", script)
+        self.assertIn("diamond-implementation-brief.md", script)
         self.assertIn("audit-event", styles)
+        self.assertIn("@media(max-width:620px)", styles)
 
     def test_process_scanner_returns_inventory_shape(self):
         snapshot = self.get_json("/api/processes")
