@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Diamond · Agent monitor</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Diamond home"><span class="brand-mark">D</span>Diamond</a>
+      <div class="connection" id="connection"><span class="dot"></span><span id="connectionText">Connecting to this PC</span></div>
+    </header>
+
+    <section class="intro">
+      <div>
+        <p class="eyebrow">DIAMOND · LOCAL</p>
+        <h1>Agent activity</h1>
+        <p class="subtitle">AI coding agents currently running on this PC.</p>
+      </div>
+      <button class="scan-button" id="scanBtn" type="button"><span aria-hidden="true">↻</span> Scan now</button>
+    </section>
+
+    <section class="summary simple-summary" aria-label="Monitor summary">
+      <article class="metric"><span>Likely agents</span><strong id="agentCount">—</strong><small>Matched app signatures</small></article>
+      <article class="metric"><span>Related processes</span><strong id="processCount">—</strong><small>Agents and visible descendants</small></article>
+      <article class="metric scan-meta"><span>Last scan</span><strong class="metric-time" id="lastScan">Waiting</strong><small id="scanScope">No inventory received</small></article>
+    </section>
+
+    <section class="demo-section" aria-labelledby="demoTitle">
+      <div class="demo-heading"><div><h2 id="demoTitle">Try a demo</h2><p>Three quick ways to see Diamond working.</p></div></div>
+      <div class="demo-grid">
+        <article class="demo-card"><span class="demo-number">01</span><h3>Make a website</h3><p>Create a small interactive page in the demo workspace, then open it.</p><button class="demo-button" id="websiteDemoBtn" type="button">Create demo site</button><div class="demo-result" id="websiteDemoResult" aria-live="polite"></div></article>
+        <article class="demo-card"><span class="demo-number">02</span><h3>Check file rules</h3><p>See one allowed workspace path and one denied private-file path.</p><button class="demo-button" id="fileDemoBtn" type="button">Run file checks</button><div class="demo-result" id="fileDemoResult" aria-live="polite"></div></article>
+        <article class="demo-card"><span class="demo-number">03</span><h3>Try your AI IDE</h3><p>Ask a coding tool to improve the demo page, then scan for its process.</p><details class="demo-instructions"><summary>Prompt to paste</summary><code>Improve demo-workspace/site/index.html with a dark-mode toggle. Keep edits inside that folder, then tell me how to verify it in a browser.</code></details><button class="demo-button" id="ideDemoBtn" type="button">Scan this PC</button><div class="demo-result" id="ideDemoResult" aria-live="polite"></div></article>
+      </div>
+      <p class="simulation-note">File checks are simulations; only the website demo writes a file, under <code>demo-workspace</code>. Process matches are candidates, not proof of identity or containment.</p>
+    </section>
+
+    <section class="panel live-demo" aria-labelledby="liveDemoTitle">
+      <div class="panel-heading">
+        <div><h2 id="liveDemoTitle">Block and pause walkthrough</h2><p>Watch each policy decision appear in order. A denial pauses the walkthrough until you resume.</p></div>
+        <span class="count" id="demoStatus">Idle</span>
+      </div>
+      <div class="live-demo-controls">
+        <button class="demo-button primary-demo-button" id="startLiveDemoBtn" type="button">Start demo</button>
+        <button class="demo-button" id="pauseLiveDemoBtn" type="button" disabled>Pause</button>
+        <button class="demo-button" id="resumeLiveDemoBtn" type="button" disabled>Resume</button>
+        <button class="text-button" id="resetLiveDemoBtn" type="button">Reset</button>
+      </div>
+      <div class="demo-log" id="liveDemoLog" aria-live="polite"><div class="empty"><strong>Ready to start</strong><p>Demo actions and policy decisions will show here.</p></div></div>
+      <p class="simulation-note live-demo-note">Only the first step writes a harmless demo file. Private-file reads are never attempted, and network steps never connect. This walkthrough demonstrates Diamond’s policy simulator, not OS-level blocking of other apps.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="agentsTitle">
+      <div class="panel-heading">
+        <div><h2 id="agentsTitle">Detected agents</h2><p>Process names and install paths are used as indicators.</p></div>
+        <span class="count" id="candidateCount">0</span>
+      </div>
+      <div id="agentList" class="agent-list" aria-live="polite">
+        <div class="empty"><span class="spinner"></span><strong>Connecting to the Rust monitor…</strong></div>
+      </div>
+    </section>
+
+    <details class="advanced-panel">
+    <summary>Policy checks and audit history</summary>
+    <section class="panel workbench" aria-labelledby="policyTitle">
+      <div class="panel-heading">
+        <div><h2 id="policyTitle">Policy check</h2><p>Simulate a rule and save its decision locally.</p></div>
+      </div>
+      <form id="policyForm" class="policy-form">
+        <label>Action
+          <select id="policyAction"><option value="read">Read a file</option><option value="write">Write a file</option><option value="network">Connect to a host</option></select>
+        </label>
+        <label class="target-label">Target
+          <input id="policyTarget" type="text" required placeholder="Path or hostname" autocomplete="off">
+        </label>
+        <button class="scan-button" id="checkPolicyBtn" type="submit">Check policy</button>
+      </form>
+      <div id="policyResult" class="policy-result" aria-live="polite">No check run yet.</div>
+      <div id="policySummary" class="policy-summary"></div>
+      <p class="simulation-note">Policy checks are simulations. They do not restrict other applications or perform the requested file or network operation.</p>
+    </section>
+
+    <section class="panel audit-panel" aria-labelledby="auditTitle">
+      <div class="panel-heading">
+        <div><h2 id="auditTitle">Recent decisions</h2><p>Local policy decision history, newest first.</p></div>
+        <button class="text-button" id="refreshAuditBtn" type="button">Refresh</button>
+      </div>
+      <div id="auditList" class="audit-list" aria-live="polite"><div class="empty"><strong>Loading local audit history…</strong></div></div>
+    </section>
+    </details>
+
+    <footer><span>Diamond</span><span>Observe-only · Local only</span></footer>
+  </main>
+</body>
+</html>

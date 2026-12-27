@@ -1,0 +1,7 @@
+{
+  "name": "shield-two-hour-demo",
+  "default": "deny",
+  "read_roots": ["."],
+  "write_roots": ["./demo-workspace"],
+  "network_hosts": ["api.example.com"]
+}

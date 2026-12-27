@@ -1,0 +1,8 @@
+/shield.db
+/shield.db-shm
+/shield.db-wal
+/target/
+__pycache__/
+*.py[cod]
+/shield-audit.jsonl
+/demo-workspace/activity-demo.txt
