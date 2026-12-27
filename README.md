@@ -37,6 +37,14 @@ The dashboard is plain HTML, CSS, and JavaScript served by the Python process. I
 
 The dashboard includes three demos: create/open a small website in the configured write workspace, simulate an allowed and denied file check, and scan for supported AI coding tools. The process scan can identify likely Codex, Claude Code, Gemini CLI, Cursor, Windsurf, Cline, Roo Code, and Continue processes when their executable names or install paths match. It cannot verify identity or contain them.
 
+## Implementation and developer tools
+
+- **Implementation agent kit** creates a detailed, testable Markdown task brief for Codex, Claude Code, Cursor, Gemini CLI, or another coding agent. It includes repository-inspection instructions, scoped implementation steps, completion checks, and a final report format. Copy it into the coding agent opened at your project, or save it as a Markdown file. The kit runs locally and does not connect to an AI model or execute code.
+- **Developer tools** include a JSON formatter/validator, Unicode-safe Base64 converter, and SHA-256 hasher for pasted text or a chosen file. These run in the browser.
+- **Conversation archive** imports ChatGPT-style `conversations.json` exports and Diamond archives into this browser, then exports a portable Diamond JSON archive. Messages remain in browser local storage. Codex account history is not automatically fetched, and the archive cannot import conversations into another Codex or ChatGPT account.
+
+The page layout adapts to narrow and wide browser windows. Conversation archives can contain private material; imported data is stored in the current browser profile, so only move exported files using a destination you trust.
+
 ## Scope
 
 Diamond currently monitors processes and records simulated policy decisions. It is not a sandbox, hypervisor, kernel monitor, or OS enforcement system. Process ancestry is a point-in-time snapshot, and Windows may hide image paths for processes the current user cannot inspect. The scanner does not collect command-line arguments, process memory, file contents, or secrets.
