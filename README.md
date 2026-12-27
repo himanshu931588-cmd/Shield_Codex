@@ -26,6 +26,8 @@ The monitor server uses only Python's standard library and Windows Tool Help API
 - `GET /api/policy` returns the active policy.
 - `GET /api/audit` returns up to 100 recent local audit events.
 - `POST /api/check` records a policy simulation for a file path or network hostname.
+- `GET /api/implementation/status` reports local Codex CLI availability and task status.
+- `POST /api/implementation/run` starts a read-only answer/draft task or a workspace-write coding task in this Diamond folder.
 
 ## Current setup status
 
@@ -39,15 +41,18 @@ The dashboard includes three demos: create/open a small website in the configure
 
 ## Implementation and developer tools
 
-- **Implementation agent kit** creates a detailed, testable Markdown task brief for Codex, Claude Code, Cursor, Gemini CLI, or another coding agent. It includes repository-inspection instructions, scoped implementation steps, completion checks, and a final report format. Copy it into the coding agent opened at your project, or save it as a Markdown file. The kit runs locally and does not connect to an AI model or execute code.
+- **Codex implementation agent** connects to the installed, signed-in Codex CLI. “Ask / draft” answers requests such as writing an email in a read-only sandbox. “Implement in Diamond” runs a coding request in this project folder with Codex's workspace-write sandbox. The sample task adds a dark-mode toggle to the demo website. A separate button creates a reusable Markdown brief for another coding agent.
+- The integration uses the signed-in Codex account, not a browser API key. Usage follows that account's current allowance and limits; it is not an unlimited free API. Install Codex and run `codex login` if Diamond reports that the CLI is unavailable or signed out.
 - **Developer tools** include a JSON formatter/validator, Unicode-safe Base64 converter, and SHA-256 hasher for pasted text or a chosen file. These run in the browser.
 - **Conversation archive** imports ChatGPT-style `conversations.json` exports and Diamond archives into this browser, then exports a portable Diamond JSON archive. Messages remain in browser local storage. Codex account history is not automatically fetched, and the archive cannot import conversations into another Codex or ChatGPT account.
 
 The page layout adapts to narrow and wide browser windows. Conversation archives can contain private material; imported data is stored in the current browser profile, so only move exported files using a destination you trust.
 
+The dashboard styling follows the Diamond presentation's dark and orange visual direction. Its process sphere uses the real point-in-time process scan; the event timeline and demo risk signal use recorded policy decisions. Neither is evidence that an external agent was blocked by Diamond.
+
 ## Scope
 
-Diamond currently monitors processes and records simulated policy decisions. It is not a sandbox, hypervisor, kernel monitor, or OS enforcement system. Process ancestry is a point-in-time snapshot, and Windows may hide image paths for processes the current user cannot inspect. The scanner does not collect command-line arguments, process memory, file contents, or secrets.
+Diamond's process monitor and policy checks are observe-only simulations. They do not contain independently launched agents and are not a hypervisor, kernel monitor, or OS enforcement system. The implementation action separately launches the signed-in Codex CLI, limited to the Diamond project folder by Codex's workspace-write sandbox. Process ancestry is a point-in-time snapshot, and Windows may hide image paths for processes the current user cannot inspect. The scanner does not collect command-line arguments, process memory, file contents, or secrets.
 
 ## Useful Command Prompt commands
 
