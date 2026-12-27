@@ -41,6 +41,28 @@ function renderAgent(agent) {
   </article>`;
 }
 
+function renderProcessSphere(agents) {
+  const sphere = $('#processSphere');
+  $('#sphereCount').textContent = agents.length;
+  const processCount = agents.reduce((count, agent) => count + 1 + (Array.isArray(agent.children) ? agent.children.length : 0), 0);
+  if (!agents.length) {
+    sphere.innerHTML = '<div class="empty"><strong>No likely agent processes found</strong><p>Run a supported coding agent, then scan again.</p></div>';
+    return;
+  }
+  const height = Math.max(210, agents.length * 104 + 30);
+  const rows = agents.map((agent, row) => {
+    const y = 55 + row * 104;
+    const children = Array.isArray(agent.children) ? agent.children : [];
+    const links = children.map((child, index) => {
+      const x = 340 + (index % 3) * 145;
+      const cy = y + (Math.floor(index / 3) - Math.floor((children.length - 1) / 6)) * 34;
+      return `<path class="sphere-link" d="M118 ${y} C205 ${y}, 245 ${cy}, ${x} ${cy}"/><circle class="sphere-child-dot" cx="${x}" cy="${cy}" r="8"/><text class="sphere-child-label" x="${x + 16}" y="${cy + 4}">${escapeHtml(child.name)} · ${escapeHtml(child.pid)}</text>`;
+    }).join('');
+    return `${links}<circle class="sphere-agent-dot" cx="92" cy="${y}" r="25"/><text class="sphere-agent-mark" x="92" y="${y + 5}" text-anchor="middle">${escapeHtml(agent.mark || 'A')}</text><text class="sphere-agent-label" x="130" y="${y - 3}">${escapeHtml(agent.name)}</text><text class="sphere-agent-pid" x="130" y="${y + 16}">PID ${escapeHtml(agent.pid)} · ${children.length} visible child process${children.length === 1 ? '' : 'es'}</text>`;
+  }).join('');
+  sphere.innerHTML = `<svg class="process-map" viewBox="0 0 800 ${height}" role="img" aria-label="${processCount} related processes across ${agents.length} likely agents">${rows}</svg>`;
+}
+
 async function scan() {
   if (scanInProgress) return;
   scanInProgress = true;
@@ -58,6 +80,7 @@ async function scan() {
     $('#lastScan').textContent = new Date(Number(snapshot.scannedAt)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     $('#scanScope').textContent = `${snapshot.totalProcesses ?? 0} processes checked`;
     $('#candidateCount').textContent = agents.length;
+    renderProcessSphere(agents);
     list.innerHTML = agents.length
       ? agents.map(renderAgent).join('')
       : '<div class="empty"><div class="empty-mark">⌕</div><strong>No likely AI agents found</strong><p>Run a supported agent, then scan again.</p></div>';
@@ -68,6 +91,7 @@ async function scan() {
     $('#lastScan').textContent = 'Unavailable';
     $('#scanScope').textContent = 'Could not read local process inventory';
     $('#candidateCount').textContent = '0';
+    renderProcessSphere([]);
     list.innerHTML = `<div class="empty"><div class="empty-mark">!</div><strong>Could not connect to Diamond</strong><p>Start <code>python diamond_server.py</code>, then scan again.</p><small>${escapeHtml(error.message)}</small></div>`;
   } finally {
     scanInProgress = false;
@@ -85,6 +109,12 @@ async function refreshAudit() {
     if (!response.ok) throw new Error(`Audit request returned HTTP ${response.status}`);
     const payload = await response.json();
     const events = Array.isArray(payload.events) ? payload.events : [];
+    const deniedCount = events.filter((event) => event.decision === 'deny').length;
+    $('#securityEventCount').textContent = events.length;
+    $('#riskLevel').textContent = !events.length ? 'None' : deniedCount === 0 ? 'Low' : deniedCount < 4 ? 'Medium' : 'High';
+    $('#riskHint').textContent = `${deniedCount} denied of ${events.length} recent simulated decision${events.length === 1 ? '' : 's'}`;
+    const timeline = events.slice(0, 8).reverse();
+    $('#eventTimeline').innerHTML = timeline.length ? `<div class="event-timeline-track">${timeline.map((event) => `<article class="timeline-event"><span class="timeline-dot ${event.decision === 'allow' ? 'allow' : 'deny'}"></span><strong>${escapeHtml(event.action)}</strong><span>${escapeHtml(event.decision)}</span><time>${escapeHtml(event.time_utc)}</time></article>`).join('')}</div>` : '<p class="quiet-empty">Timeline appears when policy events are recorded.</p>';
     auditList.innerHTML = events.length ? events.map((event) => `
       <article class="audit-event">
         <span class="decision ${event.decision === 'allow' ? 'allow' : 'deny'}">${escapeHtml(event.decision)}</span>
@@ -469,7 +499,8 @@ $('#buildImplementationBtn').addEventListener('click', () => {
     $('#implementationOutput').value = brief;
     $('#implementationOutput').hidden = false;
     $('#implementationOutput').classList.remove('error');
-    $('#implementationResult').textContent = 'Brief ready. Open the project in your coding agent, paste this, and let it inspect the repository before editing.';
+    $('#implementationResult').textContent = 'Brief ready. Open its project folder in your coding agent, paste this, and let it inspect the repository before editing.';
+    $('#implementationResult').classList.remove('error');
     $('#copyImplementationBtn').disabled = false;
     $('#downloadImplementationBtn').disabled = false;
   } catch (error) {
@@ -502,3 +533,101 @@ $('#downloadImplementationBtn').addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 });
+
+let codexPollTimer = null;
+let codexStatusLoading = false;
+
+function renderCodexTask(state) {
+  const status = $('#implementationLiveStatus');
+  const output = $('#implementationLiveOutput');
+  const busy = state.status === 'running';
+  const capability = $('#codexCapabilityState');
+  capability.textContent = state.available ? 'CLI found' : 'Unavailable';
+  capability.className = `capability-state ${state.available ? 'available' : 'planned'}`;
+  $('#askCodexBtn').disabled = busy || !state.available;
+  $('#implementCodexBtn').disabled = busy || !state.available;
+  if (!state.available) {
+    status.textContent = 'Codex CLI is not available on this PC. Install Codex and sign in, then restart Diamond.';
+  } else if (busy) {
+    status.textContent = state.mode === 'implement'
+      ? 'Codex is implementing in the Diamond project folder…'
+      : 'Codex is preparing your answer…';
+  } else if (state.status === 'complete') {
+    status.textContent = state.mode === 'implement' ? 'Implementation task finished. Review the changed files.' : 'Codex reply is ready.';
+  } else if (state.status === 'error') {
+    status.textContent = state.error || 'Codex could not finish this task.';
+  } else {
+    status.textContent = 'Local Codex is ready. Ask / draft runs without file-write access.';
+  }
+  output.textContent = [state.output, state.error && state.output ? `Error: ${state.error}` : ''].filter(Boolean).join('\n\n');
+  if (!busy && codexPollTimer) {
+    clearInterval(codexPollTimer);
+    codexPollTimer = null;
+  }
+}
+
+async function refreshCodexTask() {
+  if (codexStatusLoading) return;
+  codexStatusLoading = true;
+  try {
+    const response = await fetch('/api/implementation/status', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Codex status returned HTTP ${response.status}`);
+    const state = await response.json();
+    renderCodexTask(state);
+    if (state.status === 'running' && !codexPollTimer) {
+      codexPollTimer = setInterval(refreshCodexTask, 1100);
+    }
+  } catch (error) {
+    $('#implementationLiveStatus').textContent = `Could not read Codex status: ${error.message}`;
+  } finally {
+    codexStatusLoading = false;
+  }
+}
+
+async function runCodex(mode) {
+  const goal = $('#implementationGoal').value.trim();
+  if (!goal) {
+    $('#implementationLiveStatus').textContent = 'Enter a request first. You can ask for an email draft, an explanation, or a coding task.';
+    $('#implementationGoal').focus();
+    return;
+  }
+  let request = goal;
+  if (mode === 'implement') {
+    const constraints = $('#implementationConstraints').value.trim();
+    request = `Task type: ${$('#implementationKind').selectedOptions[0].textContent}\n\n${goal}${constraints ? `\n\nDeveloper constraints:\n${constraints}` : ''}`;
+  }
+  $('#implementationLiveStatus').textContent = mode === 'implement' ? 'Starting Codex with project write access…' : 'Starting Codex in read-only mode…';
+  $('#implementationLiveOutput').textContent = '';
+  $('#askCodexBtn').disabled = true;
+  $('#implementCodexBtn').disabled = true;
+  try {
+    const response = await fetch('/api/implementation/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, request })
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || `Codex returned HTTP ${response.status}`);
+    renderCodexTask(payload);
+    if (!codexPollTimer) codexPollTimer = setInterval(refreshCodexTask, 1100);
+    await refreshCodexTask();
+  } catch (error) {
+    $('#implementationLiveStatus').textContent = error.message;
+    await refreshCodexTask();
+    if (!codexPollTimer) $('#implementationLiveStatus').textContent = error.message;
+  }
+}
+
+$('#askCodexBtn').addEventListener('click', () => runCodex('answer'));
+$('#implementCodexBtn').addEventListener('click', () => runCodex('implement'));
+$('#loadSampleDemoTask').addEventListener('click', () => {
+  $('#implementationKind').value = 'feature';
+  $('#implementationGoal').value = 'Improve demo-workspace/site/index.html with an accessible dark-mode toggle that remembers the choice, while preserving the existing interactive test button.';
+  $('#implementationConstraints').value = 'Keep it as a standalone HTML file with vanilla JavaScript and CSS. Do not add dependencies. Keep all edits inside demo-workspace/site.';
+  $('#implementationGoal').focus();
+  $('#implementationLiveStatus').textContent = 'Sample loaded. Review it, then choose Implement in Diamond to run Codex.';
+});
+document.querySelectorAll('.dashboard-nav a[href="#policyTitle"]').forEach((link) => {
+  link.addEventListener('click', () => { document.querySelector('.advanced-panel').open = true; });
+});
+refreshCodexTask();
