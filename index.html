@@ -15,6 +15,10 @@
       <div class="connection" id="connection"><span class="dot"></span><span id="connectionText">Connecting to this PC</span></div>
     </header>
 
+    <nav class="dashboard-nav" aria-label="Dashboard sections">
+      <a href="#overview">Overview</a><a href="#processSphere">Processes</a><a href="#agentsTitle">Agents</a><a href="#liveDemoTitle">Events</a><a href="#policyTitle">Policies</a><a href="#implementationTitle">AI workbench</a>
+    </nav>
+
     <section class="intro">
       <div>
         <p class="eyebrow">DIAMOND · LOCAL</p>
@@ -24,10 +28,29 @@
       <button class="scan-button" id="scanBtn" type="button"><span aria-hidden="true">↻</span> Scan now</button>
     </section>
 
-    <section class="summary simple-summary" aria-label="Monitor summary">
+    <section class="summary simple-summary" id="overview" aria-label="Monitor summary">
       <article class="metric"><span>Likely agents</span><strong id="agentCount">—</strong><small>Matched app signatures</small></article>
       <article class="metric"><span>Related processes</span><strong id="processCount">—</strong><small>Agents and visible descendants</small></article>
+      <article class="metric"><span>Policy events</span><strong id="securityEventCount">0</strong><small>Recent local decisions</small></article>
+      <article class="metric"><span>Demo risk signal</span><strong id="riskLevel">None</strong><small id="riskHint">Based on simulated policy events</small></article>
       <article class="metric scan-meta"><span>Last scan</span><strong class="metric-time" id="lastScan">Waiting</strong><small id="scanScope">No inventory received</small></article>
+    </section>
+    <p class="summary-caveat">Risk signal and deny events come from Diamond’s policy simulator; live OS blocking is not enabled.</p>
+
+    <section class="capability-section" aria-labelledby="capabilityTitle">
+      <div class="demo-heading"><div><h2 id="capabilityTitle">Build status</h2><p>Current MVP capabilities, including what remains simulated.</p></div></div>
+      <div class="capability-grid">
+        <article class="capability-card"><span class="capability-state available">Available</span><strong>Process visibility</strong><small>Windows point-in-time scan</small></article>
+        <article class="capability-card"><span class="capability-state simulated">Simulation</span><strong>Policy decisions</strong><small>File and network rule demos</small></article>
+        <article class="capability-card"><span class="capability-state available">Local</span><strong>Event history</strong><small>SQLite audit and timeline</small></article>
+        <article class="capability-card"><span class="capability-state available" id="codexCapabilityState">Checking</span><strong>Codex workbench</strong><small>Local signed-in CLI</small></article>
+        <article class="capability-card"><span class="capability-state planned">Not active</span><strong>OS enforcement</strong><small>Future platform work</small></article>
+      </div>
+    </section>
+
+    <section class="panel process-sphere" aria-labelledby="processSphereTitle">
+      <div class="panel-heading"><div><h2 id="processSphereTitle">Process sphere</h2><p>Point-in-time view of likely agent processes and visible descendants.</p></div><span class="count" id="sphereCount">0</span></div>
+      <div id="processSphere" class="process-sphere-body"><div class="empty"><strong>Waiting for process scan</strong><p>Run Scan now to draw the process relationships.</p></div></div>
     </section>
 
     <section class="demo-section" aria-labelledby="demoTitle">
@@ -71,7 +94,7 @@
 
     <section class="panel implementation-agent" aria-labelledby="implementationTitle">
       <div class="panel-heading">
-        <div><h2 id="implementationTitle">Implementation agent kit</h2><p>Turn a goal into a clear, testable task for your coding agent.</p></div>
+        <div><h2 id="implementationTitle">Codex implementation agent</h2><p>Ask Codex for text or let it build a demo inside this project.</p></div>
         <span class="count">LOCAL</span>
       </div>
       <div class="implementation-body">
@@ -80,12 +103,14 @@
           <label class="implementation-field" for="implementationKind">Task type<select id="implementationKind"><option value="feature">Build a feature</option><option value="bug">Fix a bug</option><option value="tests">Add or improve tests</option><option value="refactor">Refactor code</option></select></label>
           <label class="implementation-field" for="implementationAgent">Coding agent<select id="implementationAgent"><option>Codex</option><option>Claude Code</option><option>Cursor</option><option>Gemini CLI</option><option>Any coding agent</option></select></label>
           <label class="implementation-field" for="implementationStack">Language or stack<select id="implementationStack"><option value="inspect">Let the agent inspect the repository</option><option>Python</option><option>JavaScript / TypeScript</option><option>Rust</option><option>C# / .NET</option><option>Other</option></select></label>
-          <label class="implementation-field path-field" for="implementationPath">Project folder (optional)<input id="implementationPath" type="text" maxlength="500" placeholder="Example: C:\\Projects\\my-app"></label>
+          <label class="implementation-field path-field" for="implementationPath">Project folder for the saved brief (optional)<input id="implementationPath" type="text" maxlength="500" placeholder="Example: C:\\Projects\\my-app"></label>
           <label class="implementation-field constraints-field" for="implementationConstraints">Constraints (optional)<textarea id="implementationConstraints" rows="2" maxlength="2000" placeholder="Example: Keep the API backward compatible. Do not add dependencies."></textarea></label>
         </div>
-        <div class="implementation-actions"><button class="demo-button primary-demo-button" id="buildImplementationBtn" type="button">Build agent brief</button><button class="demo-button" id="copyImplementationBtn" type="button" disabled>Copy brief</button><button class="text-button" id="downloadImplementationBtn" type="button" disabled>Save as Markdown</button></div>
-        <p class="implementation-note">Diamond prepares the brief in your browser. Open the project folder in your chosen coding agent, paste the brief, and review its changes. This tool does not connect to a model or execute code.</p>
-        <div class="implementation-result" id="implementationResult" aria-live="polite"><strong>Your brief will include</strong><ul><li>Repository inspection before editing</li><li>Ordered implementation steps and clear completion checks</li><li>Relevant test/build commands and a concise change summary</li></ul></div>
+        <div class="implementation-actions"><button class="demo-button" id="loadSampleDemoTask" type="button">Load sample demo task</button><button class="demo-button primary-demo-button" id="askCodexBtn" type="button">Ask / draft with Codex</button><button class="demo-button" id="implementCodexBtn" type="button">Implement in Diamond</button><button class="text-button" id="buildImplementationBtn" type="button">Build a brief for another agent</button></div>
+        <p class="implementation-note">Ask / draft sends your request to your signed-in local Codex CLI without file-write access. Implement runs Codex in this Diamond project with workspace-write limits. Your optional project-folder field only changes a saved brief, not the local run. Usage follows your Codex account allowance and limits.</p>
+        <div class="implementation-live-status" id="implementationLiveStatus" aria-live="polite">Checking local Codex CLI…</div>
+        <pre class="implementation-live-output" id="implementationLiveOutput" aria-live="polite"></pre>
+        <div class="implementation-result" id="implementationResult" aria-live="polite"><strong>Your reusable brief can include</strong><ul><li>Repository inspection before editing</li><li>Ordered implementation steps and clear completion checks</li><li>Relevant test/build commands and a concise change summary</li></ul></div>
         <textarea id="implementationOutput" class="implementation-output" aria-label="Generated implementation brief" readonly hidden></textarea>
       </div>
     </section>
@@ -134,6 +159,7 @@
         <div><h2 id="auditTitle">Recent decisions</h2><p>Local policy decision history, newest first.</p></div>
         <button class="text-button" id="refreshAuditBtn" type="button">Refresh</button>
       </div>
+      <div class="event-timeline" id="eventTimeline" aria-live="polite"><p class="quiet-empty">Timeline appears when policy events are recorded.</p></div>
       <div id="auditList" class="audit-list" aria-live="polite"><div class="empty"><strong>Loading local audit history…</strong></div></div>
     </section>
     </details>
