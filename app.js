@@ -204,6 +204,31 @@ $('#resetLiveDemoBtn').addEventListener('click', async () => {
   try { await postDemo('/api/demo/live/reset'); } catch (error) { $('#liveDemoLog').textContent = error.message; }
 });
 
+$('#evaluateIntentBtn').addEventListener('click', async () => {
+  const button = $('#evaluateIntentBtn');
+  const resultBox = $('#intentResult');
+  button.disabled = true;
+  button.textContent = 'Comparing…';
+  try {
+    const response = await fetch('/api/demo/intent-check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario: $('#intentAction').value })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || `Scenario returned HTTP ${response.status}`);
+    resultBox.className = `intent-result ${result.decision}`;
+    resultBox.innerHTML = `<div class="intent-result-heading"><span class="decision ${result.decision}">${escapeHtml(result.decision)}</span><strong>${escapeHtml(result.comparison)}</strong></div><small>${escapeHtml(result.action)} · ${escapeHtml(result.target)}</small><small>${escapeHtml(result.reason)} · no operation attempted</small>`;
+    await refreshAudit();
+  } catch (error) {
+    resultBox.className = 'intent-result error';
+    resultBox.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Compare action';
+  }
+});
+
 async function loadPolicy() {
   try {
     const response = await fetch('/api/policy', { cache: 'no-store' });
