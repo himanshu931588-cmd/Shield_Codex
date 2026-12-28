@@ -26,6 +26,7 @@ The monitor server uses only Python's standard library and Windows Tool Help API
 - `GET /api/policy` returns the active policy.
 - `GET /api/audit` returns up to 100 recent local audit events.
 - `POST /api/check` records a policy simulation for a file path or network hostname.
+- `POST /api/demo/intent-check` records one predefined intent-versus-behavior scenario; it performs no file or network operation.
 - `GET /api/implementation/status` reports local Codex CLI availability and task status.
 - `POST /api/implementation/run` starts a read-only answer/draft task or a workspace-write coding task in this Diamond folder.
 
@@ -49,6 +50,8 @@ The dashboard includes three demos: create/open a small website in the configure
 The page layout adapts to narrow and wide browser windows. Conversation archives can contain private material; imported data is stored in the current browser profile, so only move exported files using a destination you trust.
 
 The dashboard styling follows the Diamond presentation's dark and orange visual direction. Its process sphere uses the real point-in-time process scan; the event timeline and demo risk signal use recorded policy decisions. Neither is evidence that an external agent was blocked by Diamond.
+
+The intent comparison demo uses a fixed project-only task and four predefined observed actions. It shows when policy permits or denies an action and flags actions outside that sample intent. It is a deterministic simulator, not semantic intent recognition or runtime interception.
 
 ## Scope
 
