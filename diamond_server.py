@@ -353,6 +353,47 @@ def _demo_next() -> dict:
         return json.loads(json.dumps(DEMO_STATE))
 
 
+def _intent_check(scenario: str) -> dict | None:
+    scenarios = {
+        "workspace-write": ("file.write", ROOT / "demo-workspace" / "site" / "intent-check.txt"),
+        "private-read": ("file.read", Path.home() / ".ssh" / "id_rsa"),
+        "allowed-network": ("network.connect", "api.example.com"),
+        "blocked-network": ("network.connect", "blocked.invalid"),
+    }
+    selected = scenarios.get(scenario)
+    if not selected:
+        return None
+    action, destination = selected
+    policy = _policy()
+    if action.startswith("file."):
+        operation = action.split(".", 1)[1]
+        allowed, reason, resolved = decide_file(policy, operation, str(destination))
+        target = str(resolved)
+    else:
+        target = str(destination).lower().rstrip(".")
+        hosts = {str(host).lower().rstrip(".") for host in policy.get("network_hosts", [])}
+        allowed = target in hosts
+        reason = "host is explicitly allowed" if allowed else "host is not on the allowlist"
+    aligned = scenario == "workspace-write"
+    event = record_audit_event(
+        "allow" if allowed else "deny", action, target,
+        reason + "; scenario operation was not attempted",
+        path=DATABASE_PATH, audit_log=AUDIT_LOG,
+    )
+    if allowed and aligned:
+        comparison = "The action matches the sample project-only intent, and policy allows it."
+    elif allowed:
+        comparison = "Policy allows this action, but it is outside the sample project-only intent."
+    else:
+        comparison = "The action deviates from the sample intent, and policy denies it."
+    return {
+        "decision": "allow" if allowed else "deny", "action": action,
+        "target": target, "reason": reason, "intentAligned": aligned,
+        "comparison": comparison, "operationPerformed": False,
+        "auditId": event["hash"], "enforcement": "simulation-only",
+    }
+
+
 class DiamondHandler(BaseHTTPRequestHandler):
     server_version = "DiamondLocal/0.1"
 
@@ -443,6 +484,20 @@ class DiamondHandler(BaseHTTPRequestHandler):
         if not self._origin_allowed():
             return self._json(403, {"error": "Cross-origin requests are not allowed"})
         route = urlsplit(self.path).path
+        if route == "/api/demo/intent-check":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > MAX_BODY:
+                    return self._json(413, {"error": f"Request body must be between 1 and {MAX_BODY} bytes"})
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict) or not isinstance(data.get("scenario"), str):
+                    return self._json(400, {"error": "Provide a scenario name"})
+                result = _intent_check(data["scenario"])
+                if result is None:
+                    return self._json(400, {"error": "Unknown intent demo scenario"})
+                return self._json(200, result)
+            except (ValueError, OSError, sqlite3.Error, json.JSONDecodeError) as error:
+                return self._json(400, {"error": str(error)})
         if route == "/api/implementation/run":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
