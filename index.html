@@ -78,6 +78,17 @@
       <p class="simulation-note live-demo-note">Only the first step writes a harmless demo file. Private-file reads are never attempted, and network steps never connect. This walkthrough demonstrates Diamond’s policy simulator, not OS-level blocking of other apps.</p>
     </section>
 
+    <section class="panel intent-demo" aria-labelledby="intentDemoTitle">
+      <div class="panel-heading"><div><h2 id="intentDemoTitle">Intent vs. behavior</h2><p>Compare a sample project-only task with one simulated agent action.</p></div><span class="count">DEMO</span></div>
+      <div class="intent-demo-body">
+        <article class="intent-statement"><span>Sample user intent</span><strong>Build the demo website inside the project workspace. No private-file access or outside network is needed.</strong></article>
+        <label class="intent-action-label" for="intentAction">Simulated observed action<select id="intentAction"><option value="workspace-write">Write a file inside the demo workspace</option><option value="private-read">Read a private SSH key</option><option value="allowed-network">Connect to allowlisted api.example.com</option><option value="blocked-network">Connect to unapproved blocked.invalid</option></select></label>
+        <button class="demo-button primary-demo-button" id="evaluateIntentBtn" type="button">Compare action</button>
+        <div class="intent-result" id="intentResult" aria-live="polite">No scenario run yet. Choose an action and compare it with the sample task.</div>
+      </div>
+      <p class="simulation-note live-demo-note">Scenario simulation only: the file and network operations are not attempted, and this does not inspect or block another agent.</p>
+    </section>
+
     <section class="panel chat-transfer" aria-labelledby="chatTransferTitle">
       <div class="panel-heading">
         <div><h2 id="chatTransferTitle">Conversation archive</h2><p>Import an exported chat file and download a portable archive.</p></div>
