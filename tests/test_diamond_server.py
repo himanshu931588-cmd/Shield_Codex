@@ -81,10 +81,12 @@ class DiamondServerTests(unittest.TestCase):
         self.assertIn('id="loadSampleDemoTask"', page)
         self.assertIn('id="processSphere"', page)
         self.assertIn('id="eventTimeline"', page)
+        self.assertIn('id="intentAction"', page)
         self.assertIn('id="chatImportFile"', page)
         self.assertIn("policyForm", script)
         self.assertIn("implementationBrief", script)
         self.assertIn("/api/implementation/run", script)
+        self.assertIn("/api/demo/intent-check", script)
         self.assertIn("diamond-implementation-brief.md", script)
         self.assertIn("audit-event", styles)
         self.assertIn("@media(max-width:620px)", styles)
@@ -128,6 +130,18 @@ class DiamondServerTests(unittest.TestCase):
                 status = self.get_json("/api/implementation/status")
         self.assertEqual(status["status"], "complete")
         self.assertEqual(status["output"], "Sample response")
+
+    def test_intent_demo_compares_policy_and_sample_intent_without_operations(self):
+        workspace = self.post_json("/api/demo/intent-check", {"scenario": "workspace-write"})
+        private = self.post_json("/api/demo/intent-check", {"scenario": "private-read"})
+        allowed_network = self.post_json("/api/demo/intent-check", {"scenario": "allowed-network"})
+        self.assertEqual(workspace["decision"], "allow")
+        self.assertTrue(workspace["intentAligned"])
+        self.assertEqual(private["decision"], "deny")
+        self.assertFalse(private["intentAligned"])
+        self.assertEqual(allowed_network["decision"], "allow")
+        self.assertFalse(allowed_network["intentAligned"])
+        self.assertFalse(allowed_network["operationPerformed"])
 
     def test_process_scanner_returns_inventory_shape(self):
         snapshot = self.get_json("/api/processes")
